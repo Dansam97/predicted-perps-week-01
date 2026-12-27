@@ -148,11 +148,16 @@ def place(state: State, commit8: str, symbol: str, side: str,
     if notional is not None:
         order["notional"] = f"{notional:.2f}"
     if qty is not None:
-        order["qty"] = f"{qty:.8f}".rstrip("0").rstrip(".")
+        # predicted.gg rejects qty with more than 2 decimals (verified live:
+        # 8-decimal qty returned an error body, 2-decimal filled).
+        order["qty"] = f"{max(qty, 0.01):.2f}"
     try:
         resp = api("/v1/orders", order)
     except Exception as exc:
         log(f"order refused {side} {symbol}: {exc}")
+        return False
+    if not (resp.get("order") or {}).get("id"):
+        log(f"order not recorded {side} {symbol}: {str(resp)[:300]}")
         return False
     state.orders += 1
     state.last_order_at = time.time()
